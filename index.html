@@ -109,7 +109,15 @@
     .title-ghost { color: var(--ghost); margin: 0 0 10px; font-size: 1.05rem; }
     textarea { min-height: 170px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; }
     .summary { font-size: 0.95rem; color: #e2e8f0; margin-top: 10px; }
-    .note { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .note { font-size: 0.82rem; color: var(--muted); }
     .lock-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); }
     .copy-bar { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
     .copy-msg { color: var(--accent); font-size: 0.88rem; font-weight: 600; min-height: 1.2em; }
@@ -184,7 +192,10 @@
         </div>
       </div>
       <div id="summary" class="summary">未計算</div>
-      <div class="note">※着弾秒数はキレよく15秒で繰上げてます（00秒・15秒・30秒・45秒の4パターン）</div>
+      <div class="meta-row">
+        <div class="note">※着弾秒数はキレよく15秒で繰上げてます（00秒・15秒・30秒・45秒の4パターン）／入力内容はブラウザに自動保存されます</div>
+        <button id="resetBtn" type="button" class="secondary" style="padding:6px 12px;font-size:0.82rem;">保存データをリセット</button>
+      </div>
     </section>
 
     <section class="grid-2">
@@ -233,6 +244,7 @@
   <script>
     const PASSCODE = "9674";
     const AUTH_KEY = "wos_3034_rally_auth";
+    const STORAGE_KEY = "wos_3034_rally_state_v1";
     const TARGETS = [
       "王城","北砲台","東砲台","南砲台","西砲台",
       "1号砦","2号砦","3号砦","4号砦","5号砦","6号砦","7号砦","8号砦","9号砦","10号砦","11号砦","12号砦",
@@ -242,20 +254,56 @@
       "ボイラー","中継所","傭兵野営地","兵器倉庫"
     ];
 
-    const state = {
-      main: [
-        { name: "ぷーちゃん", sec: 25 },
-        { name: "ゴンゴン", sec: 20 },
-        { name: "ケンシロウ", sec: 20 }
-      ],
-      ghost: [
-        { name: "無花果実", sec: 35 },
-        { name: "めくピヨすど", sec: 20 },
-        { name: "__UZ__", sec: 20 }
-      ]
-    };
+    function getDefaultState() {
+      return {
+        mainAlliance: "GHQ",
+        ghostAlliance: "YRK",
+        rallyMinutes: "5",
+        target: TARGETS[0],
+        bufferSec: "15",
+        main: [
+          { name: "ぷーちゃん", sec: 25 },
+          { name: "ゴンゴン", sec: 20 },
+          { name: "ケンシロウ", sec: 20 }
+        ],
+        ghost: [
+          { name: "無花果実", sec: 35 },
+          { name: "めくピヨすど", sec: 20 },
+          { name: "__UZ__", sec: 20 }
+        ]
+      };
+    }
 
+    function loadState() {
+      const fallback = getDefaultState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return {
+          mainAlliance: typeof parsed.mainAlliance === "string" ? parsed.mainAlliance : fallback.mainAlliance,
+          ghostAlliance: typeof parsed.ghostAlliance === "string" ? parsed.ghostAlliance : fallback.ghostAlliance,
+          rallyMinutes: TARGETS.includes(parsed.target) || parsed.rallyMinutes ? String(parsed.rallyMinutes) : fallback.rallyMinutes,
+          target: TARGETS.includes(parsed.target) ? parsed.target : fallback.target,
+          bufferSec: parsed.bufferSec ? String(parsed.bufferSec) : fallback.bufferSec,
+          main: Array.isArray(parsed.main) ? parsed.main : fallback.main,
+          ghost: Array.isArray(parsed.ghost) ? parsed.ghost : fallback.ghost
+        };
+      } catch {
+        return fallback;
+      }
+    }
+
+    let state = loadState();
     const copyTimers = {};
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        // プライベートブラウジング等で保存不可の場合は無視
+      }
+    }
 
     function checkAuth() {
       const ok = sessionStorage.getItem(AUTH_KEY) === "1";
@@ -288,6 +336,33 @@
       targetSelect.appendChild(opt);
     });
 
+    function syncControlsFromState() {
+      document.getElementById("mainAlliance").value = state.mainAlliance;
+      document.getElementById("ghostAlliance").value = state.ghostAlliance;
+      document.getElementById("rallyMinutes").value = state.rallyMinutes;
+      document.getElementById("targetSelect").value = state.target;
+      document.getElementById("bufferSec").value = state.bufferSec;
+    }
+
+    function bindControlEvents() {
+      const fields = [
+        ["mainAlliance", "mainAlliance"],
+        ["ghostAlliance", "ghostAlliance"],
+        ["rallyMinutes", "rallyMinutes"],
+        ["targetSelect", "target"],
+        ["bufferSec", "bufferSec"]
+      ];
+      fields.forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        const handler = () => {
+          state[key] = el.value;
+          saveState();
+        };
+        el.addEventListener("input", handler);
+        el.addEventListener("change", handler);
+      });
+    }
+
     function renderRows(group) {
       const container = document.getElementById(group + "Rows");
       container.innerHTML = "";
@@ -295,13 +370,19 @@
         const div = document.createElement("div");
         div.className = "row";
         div.innerHTML = `
-          <input type="text" value="${escapeHtml(item.name)}" placeholder="箱主名" oninput="state['${group}'][${idx}].name=this.value" />
-          <input type="number" min="0" value="${item.sec}" placeholder="秒" oninput="state['${group}'][${idx}].sec=Number(this.value||0)" />
+          <input type="text" value="${escapeHtml(item.name)}" placeholder="箱主名" oninput="updateRow('${group}',${idx},'name',this.value)" />
+          <input type="number" min="0" value="${item.sec}" placeholder="秒" oninput="updateRow('${group}',${idx},'sec',this.value)" />
           <div class="start-time" id="${group}-start-${idx}">--:--</div>
           <button type="button" class="danger" onclick="removeRow('${group}',${idx})">×</button>
         `;
         container.appendChild(div);
       });
+    }
+
+    function updateRow(group, idx, field, value) {
+      if (!state[group][idx]) return;
+      state[group][idx][field] = field === "sec" ? Number(value || 0) : value;
+      saveState();
     }
 
     function escapeHtml(s) {
@@ -310,16 +391,19 @@
 
     function addRow(group) {
       state[group].push({ name: "", sec: 20 });
+      saveState();
       renderRows(group);
     }
 
     function removeRow(group, idx) {
       state[group].splice(idx, 1);
+      saveState();
       renderRows(group);
     }
 
     function sortRows(group) {
       state[group].sort((a, b) => Number(b.sec || 0) - Number(a.sec || 0));
+      saveState();
       renderRows(group);
     }
 
@@ -336,7 +420,6 @@
       return `${h}:${m}:${s}`;
     }
 
-    // 15秒単位（00, 15, 30, 45秒）へ繰り上げ
     function ceilTo15Sec(date) {
       const stepMs = 15 * 1000;
       const ms = date.getTime();
@@ -418,7 +501,23 @@
       showCopyMessage(msgId, "コピーしました！");
     }
 
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      if (!confirm("ブラウザに保存されている設定と箱主リストを初期状態に戻しますか？")) return;
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {}
+      state = getDefaultState();
+      syncControlsFromState();
+      renderRows("main");
+      renderRows("ghost");
+      document.getElementById("summary").textContent = "未計算";
+      document.getElementById("mainOut").value = "";
+      document.getElementById("ghostOut").value = "";
+    });
+
     document.getElementById("calcBtn").addEventListener("click", calculate);
+    syncControlsFromState();
+    bindControlEvents();
     renderRows("main");
     renderRows("ghost");
     checkAuth();
