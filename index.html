@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3034鯖 集結着弾時間計算書</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --main: #38bdf8;
+      --ghost: #c084fc;
+      --accent: #22c55e;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .gate {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .gate-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      text-align: center;
+    }
+    .gate-card h1 { margin: 0 0 8px; font-size: 1.3rem; }
+    .gate-card p { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+    .gate-card input {
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 1.1rem;
+      text-align: center;
+      letter-spacing: 0.25em;
+      margin-bottom: 12px;
+    }
+    .err { color: var(--danger); font-size: 0.85rem; min-height: 1.2em; margin-bottom: 8px; }
+    .app { display: none; max-width: 1180px; margin: 0 auto; padding: 20px; }
+    .app.active { display: block; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+    .utc-box { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.2rem; color: var(--main); }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      background: var(--main);
+      color: #06202e;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    button.success { background: var(--accent); color: #052e16; }
+    button.danger { background: transparent; border: 1px solid var(--border); color: var(--danger); padding: 6px 10px; }
+    .row { display: grid; grid-template-columns: 1fr 110px 95px 44px; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .start-time { font-family: ui-monospace, monospace; font-size: 0.88rem; color: #cbd5e1; text-align: center; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .title-main { color: var(--main); margin: 0 0 10px; font-size: 1.05rem; }
+    .title-ghost { color: var(--ghost); margin: 0 0 10px; font-size: 1.05rem; }
+    textarea { min-height: 170px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; }
+    .summary { font-size: 0.95rem; color: #e2e8f0; margin-top: 10px; }
+    .note { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    .lock-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+    .copy-bar { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+    .copy-msg { color: var(--accent); font-size: 0.88rem; font-weight: 600; min-height: 1.2em; }
+    footer {
+      text-align: right;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 8px 4px 20px;
+    }
+  </style>
+</head>
+<body>
+  <section id="gate" class="gate">
+    <div class="gate-card">
+      <h1>3034鯖 集結計算書</h1>
+      <p>3034鯖所属メンバー限定です。合い言葉を入力してください。</p>
+      <input id="passInput" type="password" inputmode="numeric" maxlength="16" placeholder="合い言葉" />
+      <div id="passErr" class="err"></div>
+      <button id="unlockBtn" type="button" style="width:100%;">入室する</button>
+    </div>
+  </section>
+
+  <main id="app" class="app">
+    <header>
+      <div>
+        <strong>3034鯖 集結着弾時間計算書</strong>
+        <div style="font-size:0.82rem;color:var(--muted);">最大行軍秒数 + 集結時間 + 余裕時間 でUTC着弾時刻を統一</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="utc-box" id="utcClock">UTC --:--:--</div>
+        <button id="lockBtn" type="button" class="lock-btn">ロック</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="grid-3">
+        <div>
+          <label for="mainAlliance">メイン同盟</label>
+          <input id="mainAlliance" value="GHQ" />
+        </div>
+        <div>
+          <label for="ghostAlliance">ゴースト同盟</label>
+          <input id="ghostAlliance" value="YRK" />
+        </div>
+        <div>
+          <label for="rallyMinutes">集結時間</label>
+          <select id="rallyMinutes">
+            <option value="1">1分</option>
+            <option value="3">3分</option>
+            <option value="5" selected>5分</option>
+            <option value="10">10分</option>
+            <option value="15">15分</option>
+          </select>
+        </div>
+        <div>
+          <label for="targetSelect">ターゲット</label>
+          <select id="targetSelect"></select>
+        </div>
+        <div>
+          <label for="bufferSec">箱主が集結をかけるまでの余裕時間</label>
+          <select id="bufferSec">
+            <option value="5">5秒</option>
+            <option value="10">10秒</option>
+            <option value="15" selected>15秒</option>
+            <option value="20">20秒</option>
+            <option value="25">25秒</option>
+            <option value="30">30秒</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <button id="calcBtn" type="button" class="success" style="width:100%;">計算＆テキスト生成</button>
+        </div>
+      </div>
+      <div id="summary" class="summary">未計算</div>
+      <div class="note">※着弾秒数はキレよく15秒で繰上げてます（00秒・15秒・30秒・45秒の4パターン）</div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2 class="title-main">メイン同盟 箱主リスト</h2>
+        <div class="toolbar">
+          <button type="button" class="secondary" onclick="addRow('main')">+ 行追加</button>
+          <button type="button" class="secondary" onclick="sortRows('main')">行軍秒数で降順ソート</button>
+        </div>
+        <div id="mainRows"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="title-ghost">ゴースト同盟 箱主リスト</h2>
+        <div class="toolbar">
+          <button type="button" class="secondary" onclick="addRow('ghost')">+ 行追加</button>
+          <button type="button" class="secondary" onclick="sortRows('ghost')">行軍秒数で降順ソート</button>
+        </div>
+        <div id="ghostRows"></div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2 class="title-main">メイン同盟 コピペ用</h2>
+        <textarea id="mainOut" readonly></textarea>
+        <div class="copy-bar">
+          <button type="button" onclick="copyOut('mainOut', 'mainCopyMsg')">メイン用をコピー</button>
+          <span id="mainCopyMsg" class="copy-msg"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="title-ghost">ゴースト同盟 コピペ用</h2>
+        <textarea id="ghostOut" readonly></textarea>
+        <div class="copy-bar">
+          <button type="button" onclick="copyOut('ghostOut', 'ghostCopyMsg')">ゴースト用をコピー</button>
+          <span id="ghostCopyMsg" class="copy-msg"></span>
+        </div>
+      </div>
+    </section>
+
+    <footer>作成者 3034鯖 amazarashi(´ω`っ )3</footer>
+  </main>
+
+  <script>
+    const PASSCODE = "9674";
+    const AUTH_KEY = "wos_3034_rally_auth";
+    const TARGETS = [
+      "王城","北砲台","東砲台","南砲台","西砲台",
+      "1号砦","2号砦","3号砦","4号砦","5号砦","6号砦","7号砦","8号砦","9号砦","10号砦","11号砦","12号砦",
+      "1号要塞","2号要塞","3号要塞","4号要塞",
+      "霜竜王城","庇護の石塔(北)","生命の石塔(南)","竜息の石塔(東)","鋭刃の石塔(西)",
+      "王室兵器工場","第１試験場","第２試験場","第１修理工場","第２修理工場","第３修理工場","第４修理工場",
+      "ボイラー","中継所","傭兵野営地","兵器倉庫"
+    ];
+
+    const state = {
+      main: [
+        { name: "ぷーちゃん", sec: 25 },
+        { name: "ゴンゴン", sec: 20 },
+        { name: "ケンシロウ", sec: 20 }
+      ],
+      ghost: [
+        { name: "無花果実", sec: 35 },
+        { name: "めくピヨすど", sec: 20 },
+        { name: "__UZ__", sec: 20 }
+      ]
+    };
+
+    const copyTimers = {};
+
+    function checkAuth() {
+      const ok = sessionStorage.getItem(AUTH_KEY) === "1";
+      document.getElementById("gate").style.display = ok ? "none" : "grid";
+      document.getElementById("app").classList.toggle("active", ok);
+    }
+
+    document.getElementById("unlockBtn").addEventListener("click", () => {
+      const val = document.getElementById("passInput").value.trim();
+      if (val === PASSCODE) {
+        sessionStorage.setItem(AUTH_KEY, "1");
+        document.getElementById("passErr").textContent = "";
+        checkAuth();
+      } else {
+        document.getElementById("passErr").textContent = "合い言葉が違います（3034鯖限定）。";
+      }
+    });
+
+    document.getElementById("lockBtn").addEventListener("click", () => {
+      sessionStorage.removeItem(AUTH_KEY);
+      document.getElementById("passInput").value = "";
+      checkAuth();
+    });
+
+    const targetSelect = document.getElementById("targetSelect");
+    TARGETS.forEach(t => {
+      const opt = document.createElement("option");
+      opt.value = t;
+      opt.textContent = t;
+      targetSelect.appendChild(opt);
+    });
+
+    function renderRows(group) {
+      const container = document.getElementById(group + "Rows");
+      container.innerHTML = "";
+      state[group].forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "row";
+        div.innerHTML = `
+          <input type="text" value="${escapeHtml(item.name)}" placeholder="箱主名" oninput="state['${group}'][${idx}].name=this.value" />
+          <input type="number" min="0" value="${item.sec}" placeholder="秒" oninput="state['${group}'][${idx}].sec=Number(this.value||0)" />
+          <div class="start-time" id="${group}-start-${idx}">--:--</div>
+          <button type="button" class="danger" onclick="removeRow('${group}',${idx})">×</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function addRow(group) {
+      state[group].push({ name: "", sec: 20 });
+      renderRows(group);
+    }
+
+    function removeRow(group, idx) {
+      state[group].splice(idx, 1);
+      renderRows(group);
+    }
+
+    function sortRows(group) {
+      state[group].sort((a, b) => Number(b.sec || 0) - Number(a.sec || 0));
+      renderRows(group);
+    }
+
+    function fmtMMSS(date) {
+      const m = String(date.getUTCMinutes()).padStart(2, "0");
+      const s = String(date.getUTCSeconds()).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function fmtHMS(date) {
+      const h = String(date.getUTCHours()).padStart(2, "0");
+      const m = String(date.getUTCMinutes()).padStart(2, "0");
+      const s = String(date.getUTCSeconds()).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+
+    // 15秒単位（00, 15, 30, 45秒）へ繰り上げ
+    function ceilTo15Sec(date) {
+      const stepMs = 15 * 1000;
+      const ms = date.getTime();
+      const ceiledMs = Math.ceil(ms / stepMs) * stepMs;
+      return new Date(ceiledMs);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("utcClock").textContent = "UTC " + fmtHMS(now);
+    }
+
+    function calculate() {
+      const now = new Date();
+      const rallySec = Number(document.getElementById("rallyMinutes").value) * 60;
+      const bufferSec = Number(document.getElementById("bufferSec").value);
+      const target = document.getElementById("targetSelect").value;
+      const mainAlliance = document.getElementById("mainAlliance").value.trim() || "MAIN";
+      const ghostAlliance = document.getElementById("ghostAlliance").value.trim() || "GHOST";
+
+      const allSecs = [...state.main, ...state.ghost].map(x => Number(x.sec || 0));
+      const maxMarchSec = allSecs.length ? Math.max(...allSecs) : 0;
+
+      const rawImpactDate = new Date(now.getTime() + (maxMarchSec + rallySec + bufferSec) * 1000);
+      const impactDate = ceilTo15Sec(rawImpactDate);
+      const impactMMSS = fmtMMSS(impactDate);
+
+      document.getElementById("summary").textContent =
+        `基準UTC: ${fmtHMS(now)} / 最大行軍: ${maxMarchSec}秒 + 集結: ${rallySec / 60}分 + 余裕: ${bufferSec}秒（素案 ${fmtMMSS(rawImpactDate)}）→ 着弾指定時刻【${impactMMSS}】`;
+
+      function buildText(group, labelPrefix, allianceName) {
+        const lines = state[group].map((item, idx) => {
+          const march = Number(item.sec || 0);
+          const launchDate = new Date(impactDate.getTime() - (march + rallySec) * 1000);
+          const el = document.getElementById(`${group}-start-${idx}`);
+          if (el) el.textContent = fmtMMSS(launchDate);
+          const cleanName = (item.name || "").trim();
+          return cleanName ? `@${cleanName} ${fmtMMSS(launchDate)}発` : "";
+        }).filter(Boolean);
+
+        return [
+          `${labelPrefix} ${allianceName} <${target}へ集結>`,
+          `『${rallySec / 60}分間』集結です`,
+          ...lines,
+          `着弾指定時刻は【${impactMMSS}】`
+        ].join("\n");
+      }
+
+      document.getElementById("mainOut").value = buildText("main", "主同盟", mainAlliance);
+      document.getElementById("ghostOut").value = buildText("ghost", "ゴースト同盟", ghostAlliance);
+    }
+
+    function showCopyMessage(msgId, text) {
+      const msgEl = document.getElementById(msgId);
+      msgEl.textContent = text;
+      clearTimeout(copyTimers[msgId]);
+      copyTimers[msgId] = setTimeout(() => {
+        msgEl.textContent = "";
+      }, 2000);
+    }
+
+    function copyOut(id, msgId) {
+      const el = document.getElementById(id);
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(el.value).then(() => {
+          showCopyMessage(msgId, "コピーしました！");
+        }).catch(() => {
+          fallbackCopy(el, msgId);
+        });
+      } else {
+        fallbackCopy(el, msgId);
+      }
+    }
+
+    function fallbackCopy(el, msgId) {
+      el.select();
+      document.execCommand("copy");
+      window.getSelection()?.removeAllRanges();
+      showCopyMessage(msgId, "コピーしました！");
+    }
+
+    document.getElementById("calcBtn").addEventListener("click", calculate);
+    renderRows("main");
+    renderRows("ghost");
+    checkAuth();
+    updateClock();
+    setInterval(updateClock, 1000);
+  </script>
+</body>
+</html>
