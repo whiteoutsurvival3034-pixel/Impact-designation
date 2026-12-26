@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3034鯖 集結着弾時間計算書</title>
+  <title>3034鯖 集結同着計算ツール</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -89,6 +89,7 @@
       color: var(--text);
       font-size: 0.95rem;
     }
+    input::placeholder { color: #64748b; }
     button {
       cursor: pointer;
       border: none;
@@ -102,11 +103,37 @@
     button.secondary { background: #334155; color: var(--text); }
     button.success { background: var(--accent); color: #052e16; }
     button.danger { background: transparent; border: 1px solid var(--border); color: var(--danger); padding: 6px 10px; }
-    .row { display: grid; grid-template-columns: 1fr 110px 95px 44px; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .row, .row-head {
+      display: grid;
+      grid-template-columns: 1fr 110px 80px 44px;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .row-head {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      padding: 0 2px;
+    }
+    .row-head div:nth-child(2),
+    .row-head div:nth-child(3) {
+      text-align: center;
+    }
     .start-time { font-family: ui-monospace, monospace; font-size: 0.88rem; color: #cbd5e1; text-align: center; }
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
     .title-main { color: var(--main); margin: 0 0 10px; font-size: 1.05rem; }
     .title-ghost { color: var(--ghost); margin: 0 0 10px; font-size: 1.05rem; }
+    .calc-bar {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .calc-bar button {
+      width: 100%;
+      max-width: 420px;
+      padding: 13px 20px;
+      font-size: 1rem;
+    }
     textarea { min-height: 170px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; }
     .summary { font-size: 0.95rem; color: #e2e8f0; margin-top: 10px; }
     .meta-row {
@@ -132,7 +159,7 @@
 <body>
   <section id="gate" class="gate">
     <div class="gate-card">
-      <h1>3034鯖 集結計算書</h1>
+      <h1>3034鯖 集結同着計算ツール</h1>
       <p>3034鯖所属メンバー限定です。合い言葉を入力してください。</p>
       <input id="passInput" type="password" inputmode="numeric" maxlength="16" placeholder="合い言葉" />
       <div id="passErr" class="err"></div>
@@ -143,7 +170,7 @@
   <main id="app" class="app">
     <header>
       <div>
-        <strong>3034鯖 集結着弾時間計算書</strong>
+        <strong>3034鯖 集結同着計算ツール</strong>
         <div style="font-size:0.82rem;color:var(--muted);">最大行軍秒数 + 集結時間 + 余裕時間 でUTC着弾時刻を統一</div>
       </div>
       <div style="display:flex;align-items:center;gap:12px;">
@@ -156,11 +183,11 @@
       <div class="grid-3">
         <div>
           <label for="mainAlliance">メイン同盟</label>
-          <input id="mainAlliance" value="GHQ" />
+          <input id="mainAlliance" value="" placeholder="例：YRK" />
         </div>
         <div>
           <label for="ghostAlliance">ゴースト同盟</label>
-          <input id="ghostAlliance" value="YRK" />
+          <input id="ghostAlliance" value="" placeholder="例：Eth" />
         </div>
         <div>
           <label for="rallyMinutes">集結時間</label>
@@ -187,9 +214,6 @@
             <option value="30">30秒</option>
           </select>
         </div>
-        <div style="display:flex;align-items:flex-end;">
-          <button id="calcBtn" type="button" class="success" style="width:100%;">計算＆テキスト生成</button>
-        </div>
       </div>
       <div id="summary" class="summary">未計算</div>
       <div class="meta-row">
@@ -205,6 +229,12 @@
           <button type="button" class="secondary" onclick="addRow('main')">+ 行追加</button>
           <button type="button" class="secondary" onclick="sortRows('main')">行軍秒数で降順ソート</button>
         </div>
+        <div class="row-head">
+          <div>箱主名</div>
+          <div>行軍秒数(秒)</div>
+          <div>開始時刻</div>
+          <div></div>
+        </div>
         <div id="mainRows"></div>
       </div>
 
@@ -214,9 +244,19 @@
           <button type="button" class="secondary" onclick="addRow('ghost')">+ 行追加</button>
           <button type="button" class="secondary" onclick="sortRows('ghost')">行軍秒数で降順ソート</button>
         </div>
+        <div class="row-head">
+          <div>箱主名</div>
+          <div>行軍秒数(秒)</div>
+          <div>開始時刻</div>
+          <div></div>
+        </div>
         <div id="ghostRows"></div>
       </div>
     </section>
+
+    <div class="calc-bar">
+      <button id="calcBtn" type="button" class="success">計算＆テキスト生成</button>
+    </div>
 
     <section class="grid-2">
       <div class="card">
@@ -244,7 +284,7 @@
   <script>
     const PASSCODE = "9674";
     const AUTH_KEY = "wos_3034_rally_auth";
-    const STORAGE_KEY = "wos_3034_rally_state_v1";
+    const STORAGE_KEY = "wos_3034_rally_state_v2";
     const TARGETS = [
       "王城","北砲台","東砲台","南砲台","西砲台",
       "1号砦","2号砦","3号砦","4号砦","5号砦","6号砦","7号砦","8号砦","9号砦","10号砦","11号砦","12号砦",
@@ -256,20 +296,20 @@
 
     function getDefaultState() {
       return {
-        mainAlliance: "GHQ",
-        ghostAlliance: "YRK",
+        mainAlliance: "",
+        ghostAlliance: "",
         rallyMinutes: "5",
         target: TARGETS[0],
         bufferSec: "15",
         main: [
-          { name: "ぷーちゃん", sec: 25 },
-          { name: "ゴンゴン", sec: 20 },
-          { name: "ケンシロウ", sec: 20 }
+          { name: "", sec: "" },
+          { name: "", sec: "" },
+          { name: "", sec: "" }
         ],
         ghost: [
-          { name: "無花果実", sec: 35 },
-          { name: "めくピヨすど", sec: 20 },
-          { name: "__UZ__", sec: 20 }
+          { name: "", sec: "" },
+          { name: "", sec: "" },
+          { name: "", sec: "" }
         ]
       };
     }
@@ -283,7 +323,7 @@
         return {
           mainAlliance: typeof parsed.mainAlliance === "string" ? parsed.mainAlliance : fallback.mainAlliance,
           ghostAlliance: typeof parsed.ghostAlliance === "string" ? parsed.ghostAlliance : fallback.ghostAlliance,
-          rallyMinutes: TARGETS.includes(parsed.target) || parsed.rallyMinutes ? String(parsed.rallyMinutes) : fallback.rallyMinutes,
+          rallyMinutes: parsed.rallyMinutes ? String(parsed.rallyMinutes) : fallback.rallyMinutes,
           target: TARGETS.includes(parsed.target) ? parsed.target : fallback.target,
           bufferSec: parsed.bufferSec ? String(parsed.bufferSec) : fallback.bufferSec,
           main: Array.isArray(parsed.main) ? parsed.main : fallback.main,
@@ -300,9 +340,7 @@
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch {
-        // プライベートブラウジング等で保存不可の場合は無視
-      }
+      } catch {}
     }
 
     function checkAuth() {
@@ -371,7 +409,7 @@
         div.className = "row";
         div.innerHTML = `
           <input type="text" value="${escapeHtml(item.name)}" placeholder="箱主名" oninput="updateRow('${group}',${idx},'name',this.value)" />
-          <input type="number" min="0" value="${item.sec}" placeholder="秒" oninput="updateRow('${group}',${idx},'sec',this.value)" />
+          <input type="number" min="0" value="${item.sec === "" || item.sec === null || item.sec === undefined ? "" : escapeHtml(item.sec)}" placeholder="行軍秒数" oninput="updateRow('${group}',${idx},'sec',this.value)" />
           <div class="start-time" id="${group}-start-${idx}">--:--</div>
           <button type="button" class="danger" onclick="removeRow('${group}',${idx})">×</button>
         `;
@@ -381,7 +419,7 @@
 
     function updateRow(group, idx, field, value) {
       if (!state[group][idx]) return;
-      state[group][idx][field] = field === "sec" ? Number(value || 0) : value;
+      state[group][idx][field] = value;
       saveState();
     }
 
@@ -390,7 +428,7 @@
     }
 
     function addRow(group) {
-      state[group].push({ name: "", sec: 20 });
+      state[group].push({ name: "", sec: "" });
       saveState();
       renderRows(group);
     }
@@ -402,7 +440,11 @@
     }
 
     function sortRows(group) {
-      state[group].sort((a, b) => Number(b.sec || 0) - Number(a.sec || 0));
+      state[group].sort((a, b) => {
+        const av = a.sec === "" || a.sec === null || a.sec === undefined ? -1 : Number(a.sec);
+        const bv = b.sec === "" || b.sec === null || b.sec === undefined ? -1 : Number(b.sec);
+        return bv - av;
+      });
       saveState();
       renderRows(group);
     }
@@ -440,7 +482,11 @@
       const mainAlliance = document.getElementById("mainAlliance").value.trim() || "MAIN";
       const ghostAlliance = document.getElementById("ghostAlliance").value.trim() || "GHOST";
 
-      const allSecs = [...state.main, ...state.ghost].map(x => Number(x.sec || 0));
+      const allSecs = [...state.main, ...state.ghost]
+        .filter(x => x.sec !== "" && x.sec !== null && x.sec !== undefined)
+        .map(x => Number(x.sec))
+        .filter(n => !Number.isNaN(n) && n >= 0);
+
       const maxMarchSec = allSecs.length ? Math.max(...allSecs) : 0;
 
       const rawImpactDate = new Date(now.getTime() + (maxMarchSec + rallySec + bufferSec) * 1000);
@@ -452,9 +498,16 @@
 
       function buildText(group, labelPrefix, allianceName) {
         const lines = state[group].map((item, idx) => {
-          const march = Number(item.sec || 0);
-          const launchDate = new Date(impactDate.getTime() - (march + rallySec) * 1000);
           const el = document.getElementById(`${group}-start-${idx}`);
+          const hasSec = item.sec !== "" && item.sec !== null && item.sec !== undefined;
+          const march = hasSec ? Number(item.sec) : null;
+
+          if (march === null || Number.isNaN(march) || march < 0) {
+            if (el) el.textContent = "--:--";
+            return "";
+          }
+
+          const launchDate = new Date(impactDate.getTime() - (march + rallySec) * 1000);
           if (el) el.textContent = fmtMMSS(launchDate);
           const cleanName = (item.name || "").trim();
           return cleanName ? `@${cleanName} ${fmtMMSS(launchDate)}発` : "";
